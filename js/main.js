@@ -141,7 +141,8 @@
   });
 
   /* ---------- Generic reveals ---------- */
-  var reveals = $$('.reveal-up').filter(function (el) { return !el.closest('.hero'); });
+  var SIDE = '.xp__row, .edu__card, .skill-row, .cert';
+  var reveals = $$('.reveal-up').filter(function (el) { return !el.closest('.hero') && !el.matches(SIDE); });
   gsap.set(reveals, { opacity: 0, y: 40 });
   ScrollTrigger.batch(reveals, {
     start: 'top 90%',
@@ -195,6 +196,12 @@
     // Project cards stack: each card shrinks & dims as the next slides over it
     var cards = $$('.stack .card');
     cards.forEach(function (card, i) {
+      // Each card swings in from alternating sides and straightens as it docks
+      var dir = i % 2 ? 1 : -1;
+      gsap.fromTo(card,
+        { xPercent: dir * 45, rotation: dir * 7, yPercent: 10 },
+        { xPercent: 0, rotation: 0, yPercent: 0, ease: 'power2.out',
+          scrollTrigger: { trigger: card, start: 'top bottom', end: 'top 120px', scrub: 1 } });
       if (i === cards.length - 1) return;
       gsap.to(card, {
         scale: 0.9, opacity: 0.35, ease: 'none',
@@ -218,8 +225,40 @@
   // Gallery cards rise in
   gsap.from('.event', { y: 80, opacity: 0, duration: 1.1, ease: 'expo.out', stagger: 0.08, scrollTrigger: { trigger: '.gallery', start: 'top 75%' } });
 
-  // Wins rows slide in
-  gsap.from('.win', { opacity: 0, y: 30, duration: 0.8, ease: 'expo.out', stagger: 0.06, scrollTrigger: { trigger: '.wins__list', start: 'top 85%' } });
+  /* ---------- Sideways scroll motion (scrubbed to the scrollbar) ---------- */
+  var sideDist = function () { return Math.min(window.innerWidth * 0.22, 320); };
+
+  // Rows & cards sweep in from alternating sides with a tilt, then settle straight
+  function sweepIn(els, opts) {
+    opts = opts || {};
+    els.forEach(function (el, i) {
+      var dir = (opts.dir !== undefined ? opts.dir(i) : (i % 2 ? 1 : -1));
+      gsap.fromTo(el,
+        { x: function () { return dir * sideDist() * (opts.amount || 1); }, rotation: dir * (opts.tilt || 3), opacity: 0 },
+        { x: 0, rotation: 0, opacity: 1, ease: 'power2.out',
+          scrollTrigger: { trigger: el, start: 'top bottom', end: opts.end || 'top 62%', scrub: 1, invalidateOnRefresh: true } });
+    });
+  }
+  sweepIn($$('.xp__row'), { tilt: 2 });
+  sweepIn($$('.edu__card'), { tilt: 5 });
+  sweepIn($$('.skill-row'), { tilt: 1.5, amount: 0.8 });
+  sweepIn($$('.win'), { tilt: 1.5, amount: 0.7, end: 'top 75%' });
+  sweepIn($$('.cert'), { dir: function (i) { return i - 1; }, tilt: 8, amount: 0.9 }); // left, straight up, right
+  gsap.from($$('.cert')[1], { y: 120, ease: 'power2.out', scrollTrigger: { trigger: '.certs__grid', start: 'top bottom', end: 'top 62%', scrub: 1 } });
+
+  // Big headings: the two lines drift apart in opposite directions while scrolling
+  // (words sharing a line move together so they never collide)
+  $$('.big-title, .contact__title').forEach(function (t) {
+    if (!$('br', t)) return; // single-line titles stay put
+    var parts = $$('.split', t);
+    var line2 = [$('.serif', t), parts[1]].filter(Boolean);
+    var tl = gsap.timeline({ scrollTrigger: { trigger: t, start: 'top bottom', end: 'bottom top', scrub: 1.2 } });
+    if (parts[0]) tl.fromTo(parts[0], { x: 60 }, { x: -60, ease: 'none' }, 0);
+    if (line2.length) tl.fromTo(line2, { x: -60 }, { x: 60, ease: 'none' }, 0);
+  });
+
+  // Stats + tags wobble in sideways
+  gsap.from('.stat', { x: function (i) { return (i % 2 ? 1 : -1) * 60; }, opacity: 0, rotation: function (i) { return i % 2 ? 4 : -4; }, ease: 'power2.out', stagger: 0.1, scrollTrigger: { trigger: '.stats', start: 'top bottom', end: 'top 70%', scrub: 1 } });
 
   // Contact links
   gsap.from('.contact__mail', { opacity: 0, y: 40, duration: 1, ease: 'expo.out', scrollTrigger: { trigger: '.contact__mail', start: 'top 92%' } });
